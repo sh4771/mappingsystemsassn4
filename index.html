@@ -1,0 +1,594 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>NYC Restaurant Outdoor Seating - Data-Driven Visualization</title>
+    
+    <!-- Mapbox GL CSS -->
+    <link href="https://api.mapbox.com/mapbox-gl-js/v2.15.0/mapbox-gl.css" rel="stylesheet">
+    
+    <!-- Custom Styles -->
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            min-height: 100vh;
+        }
+
+        .header {
+            background: rgba(255, 255, 255, 0.95);
+            backdrop-filter: blur(10px);
+            padding: 1rem 2rem;
+            box-shadow: 0 2px 20px rgba(0,0,0,0.1);
+        }
+
+        .header h1 {
+            color: #2c3e50;
+            font-size: 1.8rem;
+            margin-bottom: 0.5rem;
+        }
+
+        .header p {
+            color: #7f8c8d;
+            font-size: 1rem;
+        }
+
+        .map-container {
+            position: relative;
+            height: 80vh;
+            margin: 1rem;
+            border-radius: 12px;
+            overflow: hidden;
+            box-shadow: 0 10px 30px rgba(0,0,0,0.3);
+        }
+
+        #map {
+            width: 100%;
+            height: 100%;
+        }
+
+        .legend {
+            position: absolute;
+            top: 20px;
+            right: 20px;
+            background: rgba(255, 255, 255, 0.95);
+            backdrop-filter: blur(10px);
+            padding: 20px;
+            border-radius: 12px;
+            box-shadow: 0 4px 20px rgba(0,0,0,0.15);
+            z-index: 1000;
+            min-width: 250px;
+        }
+
+        .legend h3 {
+            margin: 0 0 15px 0;
+            color: #2c3e50;
+            font-size: 1.1rem;
+            border-bottom: 2px solid #3498db;
+            padding-bottom: 8px;
+        }
+
+        .legend-section {
+            margin-bottom: 15px;
+        }
+
+        .legend-section h4 {
+            margin: 0 0 8px 0;
+            color: #34495e;
+            font-size: 0.9rem;
+        }
+
+        .legend-item {
+            display: flex;
+            align-items: center;
+            margin: 6px 0;
+            font-size: 0.85rem;
+        }
+
+        .legend-color {
+            width: 16px;
+            height: 16px;
+            border-radius: 50%;
+            margin-right: 10px;
+            border: 2px solid rgba(255,255,255,0.8);
+            box-shadow: 0 2px 4px rgba(0,0,0,0.2);
+        }
+
+        .legend-size {
+            width: 12px;
+            height: 12px;
+            border-radius: 50%;
+            margin-right: 10px;
+            background: #3498db;
+            border: 1px solid #fff;
+        }
+
+        .size-small { width: 8px; height: 8px; }
+        .size-medium { width: 12px; height: 12px; }
+        .size-large { width: 16px; height: 16px; }
+
+        .controls {
+            position: absolute;
+            bottom: 20px;
+            left: 20px;
+            background: rgba(255, 255, 255, 0.95);
+            backdrop-filter: blur(10px);
+            padding: 15px;
+            border-radius: 12px;
+            box-shadow: 0 4px 20px rgba(0,0,0,0.15);
+            z-index: 1000;
+        }
+
+        .control-button {
+            background: #3498db;
+            color: white;
+            border: none;
+            padding: 8px 16px;
+            margin: 5px;
+            border-radius: 6px;
+            cursor: pointer;
+            font-size: 0.85rem;
+            transition: all 0.3s ease;
+        }
+
+        .control-button:hover {
+            background: #2980b9;
+            transform: translateY(-1px);
+        }
+
+        .control-button.active {
+            background: #27ae60;
+        }
+
+        .info-panel {
+            position: absolute;
+            bottom: 80px;
+            left: 20px;
+            background: rgba(52, 73, 94, 0.95);
+            color: white;
+            padding: 15px;
+            border-radius: 12px;
+            max-width: 300px;
+            display: none;
+            z-index: 1000;
+        }
+
+        /* Mapbox popup styling */
+        .mapboxgl-popup-content {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: white;
+            border-radius: 12px;
+            padding: 20px;
+            font-family: inherit;
+            max-width: 350px;
+        }
+
+        .popup-header {
+            font-weight: bold;
+            font-size: 1.1rem;
+            margin-bottom: 10px;
+            color: #fff;
+        }
+
+        .popup-detail {
+            margin: 5px 0;
+            font-size: 0.9rem;
+        }
+
+        .popup-status {
+            display: inline-block;
+            padding: 3px 8px;
+            border-radius: 12px;
+            font-size: 0.8rem;
+            font-weight: bold;
+            margin: 2px;
+        }
+
+        .status-compliant {
+            background: #27ae60;
+            color: white;
+        }
+
+        .status-non-compliant {
+            background: #e74c3c;
+            color: white;
+        }
+
+        .status-unknown {
+            background: #95a5a6;
+            color: white;
+        }
+
+        .mapboxgl-popup-tip {
+            border-top-color: #667eea !important;
+        }
+    </style>
+</head>
+<body>
+    <div class="header">
+        <h1>🍽️ NYC Restaurant Outdoor Seating Analysis</h1>
+        <p>Data-driven visualization showing seating compliance and distance from your location</p>
+    </div>
+
+    <div class="map-container">
+        <div id="map"></div>
+        
+        <div class="legend">
+            <h3>📊 Map Legend</h3>
+            
+            <div class="legend-section">
+                <h4>Seating Compliance</h4>
+                <div class="legend-item">
+                    <div class="legend-color" style="background: #27ae60;"></div>
+                    <span>Compliant</span>
+                </div>
+                <div class="legend-item">
+                    <div class="legend-color" style="background: #e74c3c;"></div>
+                    <span>Non-Compliant</span>
+                </div>
+                <div class="legend-item">
+                    <div class="legend-color" style="background: #f39c12;"></div>
+                    <span>Conditional</span>
+                </div>
+                <div class="legend-item">
+                    <div class="legend-color" style="background: #95a5a6;"></div>
+                    <span>Unknown</span>
+                </div>
+            </div>
+
+            <div class="legend-section">
+                <h4>Distance from You</h4>
+                <div class="legend-item">
+                    <div class="legend-size size-large"></div>
+                    <span>Close (< 0.5 km)</span>
+                </div>
+                <div class="legend-item">
+                    <div class="legend-size size-medium"></div>
+                    <span>Medium (0.5-1 km)</span>
+                </div>
+                <div class="legend-item">
+                    <div class="legend-size size-small"></div>
+                    <span>Far (> 1 km)</span>
+                </div>
+            </div>
+
+            <div class="legend-section">
+                <h4>Seating Types</h4>
+                <div class="legend-item">
+                    <span style="font-size: 16px;">🚶</span>
+                    <span style="margin-left: 8px;">Sidewalk</span>
+                </div>
+                <div class="legend-item">
+                    <span style="font-size: 16px;">🚗</span>
+                    <span style="margin-left: 8px;">Roadway</span>
+                </div>
+                <div class="legend-item">
+                    <span style="font-size: 16px;">🏢</span>
+                    <span style="margin-left: 8px;">Both</span>
+                </div>
+            </div>
+        </div>
+
+        <div class="controls">
+            <h4 style="margin: 0 0 10px 0; color: #2c3e50;">Filter Options</h4>
+            <button class="control-button active" onclick="filterCompliance('all')">All Restaurants</button>
+            <button class="control-button" onclick="filterCompliance('compliant')">Compliant Only</button>
+            <button class="control-button" onclick="filterCompliance('non-compliant')">Non-Compliant Only</button>
+            <br>
+            <button class="control-button" onclick="toggleUserLocation()">📍 Show My Location</button>
+        </div>
+
+        <div class="info-panel" id="info-panel">
+            <h4>Click on a restaurant marker to see details</h4>
+            <p>Markers are colored by compliance status and sized by distance from your location.</p>
+        </div>
+    </div>
+
+    <!-- Mapbox GL JS -->
+    <script src="https://api.mapbox.com/mapbox-gl-js/v2.15.0/mapbox-gl.js"></script>
+    
+    <script>
+        // Your Mapbox access token
+        mapboxgl.accessToken = 'pk.eyJ1Ijoic2g0NzcxIiwiYSI6ImNtZGNpNXV1czE2MXMyaW9meWozNGh1YmEifQ.THlvSfp7C1bY2ivHS5b6hA';
+
+        // Initialize map
+        const map = new mapboxgl.Map({
+            container: 'map',
+            style: 'mapbox://styles/mapbox/light-v11',
+            center: [-73.9857, 40.7484], // NYC center
+            zoom: 11
+        });
+
+        // User location tracking
+        let userLocation = null;
+        let userMarker = null;
+
+        // Sample restaurant data (replace with your Supabase data)
+        const restaurantData = {
+            "type": "FeatureCollection",
+            "features": [
+                {
+                    "type": "Feature",
+                    "geometry": {
+                        "type": "Point",
+                        "coordinates": [-73.9857, 40.7484]
+                    },
+                    "properties": {
+                        "restaurant_name": "Sample Restaurant 1",
+                        "seating_compliant": "Compliant",
+                        "sidewalk_seating": "Yes",
+                        "roadway_seating": "No",
+                        "distance_km": 0.3,
+                        "business_address": "123 Main St, NYC"
+                    }
+                },
+                {
+                    "type": "Feature", 
+                    "geometry": {
+                        "type": "Point",
+                        "coordinates": [-73.9827, 40.7505]
+                    },
+                    "properties": {
+                        "restaurant_name": "Sample Restaurant 2",
+                        "seating_compliant": "Non-Compliant",
+                        "sidewalk_seating": "No",
+                        "roadway_seating": "Yes", 
+                        "distance_km": 0.8,
+                        "business_address": "456 Broadway, NYC"
+                    }
+                },
+                {
+                    "type": "Feature",
+                    "geometry": {
+                        "type": "Point", 
+                        "coordinates": [-73.9897, 40.7456]
+                    },
+                    "properties": {
+                        "restaurant_name": "Sample Restaurant 3",
+                        "seating_compliant": "Conditional",
+                        "sidewalk_seating": "Yes",
+                        "roadway_seating": "Yes",
+                        "distance_km": 1.2,
+                        "business_address": "789 Avenue, NYC"
+                    }
+                }
+            ]
+        };
+
+        // Function to get compliance color
+        function getComplianceColor(compliance) {
+            switch(compliance) {
+                case 'Compliant': return '#27ae60';
+                case 'Non-Compliant': return '#e74c3c';
+                case 'Conditional': return '#f39c12';
+                default: return '#95a5a6';
+            }
+        }
+
+        // Function to get size based on distance
+        function getDistanceSize(distance) {
+            if (distance < 0.5) return 12;
+            if (distance < 1.0) return 8;
+            return 6;
+        }
+
+        // Function to get seating type icon
+        function getSeatingIcon(sidewalk, roadway) {
+            if (sidewalk === "Yes" && roadway === "Yes") return "🏢";
+            if (roadway === "Yes") return "🚗";
+            if (sidewalk === "Yes") return "🚶";
+            return "❓";
+        }
+
+        map.on('load', () => {
+            // Add restaurant data source
+            map.addSource('restaurants', {
+                type: 'geojson',
+                data: restaurantData
+            });
+
+            // Add restaurant points layer
+            map.addLayer({
+                id: 'restaurant-points',
+                type: 'circle',
+                source: 'restaurants',
+                paint: {
+                    'circle-radius': [
+                        'case',
+                        ['<', ['get', 'distance_km'], 0.5], 12,
+                        ['<', ['get', 'distance_km'], 1.0], 8,
+                        6
+                    ],
+                    'circle-color': [
+                        'case',
+                        ['==', ['get', 'seating_compliant'], 'Compliant'], '#27ae60',
+                        ['==', ['get', 'seating_compliant'], 'Non-Compliant'], '#e74c3c', 
+                        ['==', ['get', 'seating_compliant'], 'Conditional'], '#f39c12',
+                        '#95a5a6'
+                    ],
+                    'circle-opacity': 0.8,
+                    'circle-stroke-width': 2,
+                    'circle-stroke-color': '#ffffff',
+                    'circle-stroke-opacity': 1
+                }
+            });
+
+            // Add click event for popups
+            map.on('click', 'restaurant-points', (e) => {
+                const properties = e.features[0].properties;
+                const coordinates = e.features[0].geometry.coordinates.slice();
+
+                // Create popup content
+                const popupHTML = `
+                    <div class="popup-header">${properties.restaurant_name}</div>
+                    <div class="popup-detail"><strong>📍 Address:</strong> ${properties.business_address}</div>
+                    <div class="popup-detail"><strong>📏 Distance:</strong> ${properties.distance_km} km</div>
+                    <div class="popup-detail">
+                        <strong>✅ Compliance:</strong> 
+                        <span class="popup-status ${properties.seating_compliant.toLowerCase().replace('-', '-')}">
+                            ${properties.seating_compliant}
+                        </span>
+                    </div>
+                    <div class="popup-detail">
+                        <strong>🪑 Seating Types:</strong><br>
+                        Sidewalk: ${properties.sidewalk_seating} ${properties.sidewalk_seating === 'Yes' ? '🚶' : ''}<br>
+                        Roadway: ${properties.roadway_seating} ${properties.roadway_seating === 'Yes' ? '🚗' : ''}
+                    </div>
+                `;
+
+                new mapboxgl.Popup({
+                    offset: 15,
+                    closeButton: true,
+                    closeOnClick: true
+                })
+                .setLngLat(coordinates)
+                .setHTML(popupHTML)
+                .addTo(map);
+            });
+
+            // Mouse interactions
+            map.on('mouseenter', 'restaurant-points', () => {
+                map.getCanvas().style.cursor = 'pointer';
+            });
+
+            map.on('mouseleave', 'restaurant-points', () => {
+                map.getCanvas().style.cursor = '';
+            });
+
+            // Show info panel initially
+            setTimeout(() => {
+                document.getElementById('info-panel').style.display = 'block';
+                setTimeout(() => {
+                    document.getElementById('info-panel').style.display = 'none';
+                }, 3000);
+            }, 1000);
+        });
+
+        // Filter functions
+        function filterCompliance(type) {
+            // Update button states
+            document.querySelectorAll('.control-button').forEach(btn => {
+                btn.classList.remove('active');
+            });
+            event.target.classList.add('active');
+
+            let filter;
+            switch(type) {
+                case 'compliant':
+                    filter = ['==', ['get', 'seating_compliant'], 'Compliant'];
+                    break;
+                case 'non-compliant':
+                    filter = ['==', ['get', 'seating_compliant'], 'Non-Compliant'];
+                    break;
+                default:
+                    filter = null;
+            }
+
+            map.setFilter('restaurant-points', filter);
+        }
+
+        // Toggle user location
+        function toggleUserLocation() {
+            if (!userLocation) {
+                // Get user location
+                if (navigator.geolocation) {
+                    navigator.geolocation.getCurrentPosition((position) => {
+                        userLocation = [position.coords.longitude, position.coords.latitude];
+                        
+                        // Add user marker
+                        if (userMarker) userMarker.remove();
+                        userMarker = new mapboxgl.Marker({
+                            color: '#3498db',
+                            scale: 1.2
+                        })
+                        .setLngLat(userLocation)
+                        .setPopup(new mapboxgl.Popup().setHTML('<h4>📍 Your Location</h4>'))
+                        .addTo(map);
+
+                        // Fly to user location
+                        map.flyTo({
+                            center: userLocation,
+                            zoom: 13,
+                            duration: 2000
+                        });
+                    });
+                } else {
+                    alert('Geolocation is not supported by this browser.');
+                }
+            } else {
+                // Fly back to user location
+                map.flyTo({
+                    center: userLocation,
+                    zoom: 13,
+                    duration: 2000
+                });
+            }
+        }
+
+        // Add map controls
+        map.addControl(new mapboxgl.NavigationControl(), 'top-left');
+        map.addControl(new mapboxgl.FullscreenControl(), 'top-left');
+
+        // Add scale control
+        map.addControl(new mapboxgl.ScaleControl({
+            maxWidth: 100,
+            unit: 'metric'
+        }), 'bottom-right');
+
+        /* 
+        TODO: Replace sample data with actual Supabase integration
+        
+        Example Supabase integration code:
+        
+        async function loadRestaurantData() {
+            try {
+                const response = await fetch('YOUR_SUPABASE_API_URL', {
+                    headers: {
+                        'apikey': 'YOUR_SUPABASE_ANON_KEY',
+                        'Authorization': 'Bearer YOUR_SUPABASE_ANON_KEY'
+                    }
+                });
+                
+                const data = await response.json();
+                
+                // Convert to GeoJSON format
+                const geojsonData = {
+                    type: 'FeatureCollection',
+                    features: data.map(restaurant => ({
+                        type: 'Feature',
+                        geometry: {
+                            type: 'Point',
+                            coordinates: [restaurant.longitude, restaurant.latitude]
+                        },
+                        properties: {
+                            restaurant_name: restaurant.business_name,
+                            seating_compliant: restaurant.seating_compliant,
+                            sidewalk_seating: restaurant.sidewalk_seating,
+                            roadway_seating: restaurant.roadway_seating,
+                            distance_km: restaurant.distance,
+                            business_address: restaurant.business_address
+                        }
+                    }))
+                };
+                
+                // Update map data
+                map.getSource('restaurants').setData(geojsonData);
+                
+            } catch (error) {
+                console.error('Error loading restaurant data:', error);
+            }
+        }
+        
+        // Call this function on map load
+        // loadRestaurantData();
+        */
+    </script>
+</body>
+</html>
